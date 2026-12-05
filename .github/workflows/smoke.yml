@@ -1,0 +1,29 @@
+# Smoke test: on a clean Windows runner, install the requirements, start the server the way an AI client
+# does, and require all ten tools and a read-only allowlist. GitHub-hosted runners only: this repository is
+# public, and a self-hosted runner on a public repository would run a fork's pull request on that machine.
+
+name: Smoke test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install the requirements
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Make the allowlist read-only
+        run: attrib +R grip_screen_allowlist.json
+      - name: Start the server and check its tools
+        run: python verify_install.py grip_screen_mcp.py

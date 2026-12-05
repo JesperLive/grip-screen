@@ -2,7 +2,9 @@
 
 install.ps1 runs this for you. To run it by hand, use the Python that runs the server:
 
-    %LOCALAPPDATA%\\grip-screen\\venv\\Scripts\\python.exe verify_install.py %LOCALAPPDATA%\\grip-screen\\grip_screen_mcp.py
+    %LOCALAPPDATA%\\grip-screen\\venv-3.14\\Scripts\\python.exe verify_install.py %LOCALAPPDATA%\\grip-screen\\grip_screen_mcp.py
+
+(venv-3.14 is the environment's folder when install.ps1 built it from Python 3.14.)
 
 It starts the server over stdio, asks for its tools and calls screen_status, which sends no input, writes no
 log line and is never refused. It prints what it found and exits 0 only when all ten tools are there and the

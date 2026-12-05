@@ -72,6 +72,7 @@ foreach ($candidate in $candidates) {
     if ($out[4] -ne '0') { Warn "$($out[0]) is a free-threaded build; grip-screen needs a regular one."; continue }
     $base = $out[0]; $baseVersion = "$major.$minor"
     Ok "$base (Python $baseVersion, 64-bit)"
+    if ($baseVersion -ne '3.14') { Warn "grip-screen is tested on Python 3.14; $baseVersion should work but is untested." }
     break
 }
 if (-not $base) { Fail 'No regular 64-bit Python 3.12 or newer found. Install one from https://www.python.org/downloads/windows/ or with: winget install Python.Python.3.13 . Then run this again.' }
@@ -103,7 +104,7 @@ if (Test-Path -LiteralPath $venvPy) {
 }
 Ok $venvPy
 & $venvPy -m pip install --disable-pip-version-check --quiet -r (Join-Path $here 'requirements.txt')
-if ($LASTEXITCODE -ne 0) { Fail "pip could not install mcp. Check the internet connection. If it keeps failing, delete $venv and run this again." }
+if ($LASTEXITCODE -ne 0) { Fail "pip could not install mcp; its own message is above. Check the internet connection. If the message names pywin32, install Python 3.14 and run this again. If it keeps failing, delete $venv and run this again." }
 $mcpVersion = @(& $venvPy -c "import importlib.metadata as m;print(m.version('mcp'))" 2>$null)
 Ok "mcp $($mcpVersion[0])"
 
@@ -148,7 +149,8 @@ Write-Host ''
 Write-Host "Saved to $saved"
 Write-Host ''
 Write-Host 'Claude Code, as one command:'
-Write-Host ('  claude mcp add --scope user --transport stdio --env PYTHONUNBUFFERED=1 grip-screen -- "' + $venvPy + '" "' + $server + '"')
+# --env takes several KEY=value pairs, so another option has to sit between it and the server name.
+Write-Host ('  claude mcp add --env PYTHONUNBUFFERED=1 --scope user --transport stdio grip-screen -- "' + $venvPy + '" "' + $server + '"')
 Write-Host ''
 Write-Host 'Then quit the AI client completely and start it again.'
 Write-Host 'Scroll Lock ON stops grip-screen at any moment. Touching the mouse or keyboard pauses it.'

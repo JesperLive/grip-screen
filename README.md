@@ -1,8 +1,12 @@
 # grip-screen
 
-grip-screen lets an AI assistant see and drive World of Warcraft on a Windows PC. It's a local MCP server: your AI client starts it, and the AI gets ten tools to take a picture of one WoW window and send it keys, text and mouse input. It touches only the WoW clients in its allowlist, it logs every action, and Scroll Lock stops it at any moment.
+**An MCP server that lets Claude, or any AI assistant, see and play-test World of Warcraft on Windows.**
 
-It works with any AI client that can run a local (stdio) MCP server and show the pictures it returns to a model that can see images. It was built for addon testing on World of Warcraft Retail, PTR, XPTR, Classic Beta and Forever.
+grip-screen is a local Model Context Protocol (MCP) server. Your AI client starts it, and the AI gets ten tools to take a screenshot of one World of Warcraft (WoW) window and send it keys, text and mouse input: open a frame, click a button, type a `/run` line, hold a movement key. It touches only the WoW clients in its allowlist, logs every action, and stops the moment you press Scroll Lock or touch the mouse.
+
+It was built for WoW addon development and testing, and it's tested with Claude Desktop on Windows 11 with Python 3.14. Other AI clients that can run a local (stdio) MCP server and show tool images to a model, such as Claude Code, should work the same way. The allowlist covers World of Warcraft Retail, PTR, XPTR, Classic Beta and Forever.
+
+Pull requests are welcome: see [Contributing](#contributing).
 
 ## Quick start
 
@@ -22,11 +26,11 @@ If your AI can't run commands on your PC, install it yourself:
 ## What you need
 
 - Windows 10 or 11.
-- Python 3.12 or newer, 64-bit, from [python.org](https://www.python.org/downloads/windows/) or with `winget install Python.Python.3.13`. It has to be a regular build: the installer skips free-threaded ("t") builds, because a package that mcp needs has none for them, and it tries 3.14, 3.13 and 3.12 first.
+- Python 3.12 or newer, 64-bit, from [python.org](https://www.python.org/downloads/windows/) or with `winget install Python.Python.3.13`. It has to be a regular build: the installer skips free-threaded ("t") builds, because a package that mcp needs has none for them, and it tries 3.14, 3.13 and 3.12 first. Python 3.14 is the tested version; 3.12 and 3.13 should work but aren't tested.
 - World of Warcraft. The allowlist expects Battle.net's default folder, `C:\Program Files (x86)\World of Warcraft`.
 - An AI client that can start a local MCP server, pass pictures from tool results to the model, and let a tool call run for about 30 seconds.
 
-The installer puts grip-screen and a private Python environment in `%LOCALAPPDATA%\grip-screen`. It needs no administrator rights, and the only other thing it creates is the action log folder, `%USERPROFILE%\.grip-screen`.
+The installer puts grip-screen and a private Python environment in `%LOCALAPPDATA%\grip-screen`. It needs no administrator rights. Outside that folder it adds only the action log folder, `%USERPROFILE%\.grip-screen`, and pip's download cache.
 
 ## Safety
 
@@ -69,7 +73,7 @@ Your user wants grip-screen installed. Work through these steps in order; each o
 
    It must end with `RESULT: install OK`, and it writes the settings for the next step to `%LOCALAPPDATA%\grip-screen\client-config.json`. A client listed as "not installed" is fine unless your user plays it. If they do, ask where it's installed, set its `image_path` in `%LOCALAPPDATA%\grip-screen\grip_screen_allowlist.json` (the file is read-only: `attrib -R` it, edit it, `attrib +R` it) and run the installer again.
 5. **Register the server** in your user's AI client, the one you're running in unless they say otherwise. It's a local (stdio) server named `grip-screen`, with the `command`, `args` and `env` from `client-config.json`.
-   - Claude Desktop: merge the block into `mcpServers` in `%APPDATA%\Claude\claude_desktop_config.json` (Settings > Developer > Edit Config).
+   - Claude Desktop: Settings > Developer > Edit Config opens its settings file (usually `%APPDATA%\Claude\claude_desktop_config.json`). Merge the block into its `mcpServers`.
    - Claude Code: run the `claude mcp add` line the installer printed.
    - Any other client: put the same values in its MCP settings. Many use the same `mcpServers` block; VS Code's `mcp.json` calls the key `servers`.
    - Back up a settings file before you edit it, keep every server already in it, and keep it valid JSON.
@@ -101,8 +105,26 @@ Download the repository again and run `install.ps1`. It replaces the server and 
 | The tools never show up | The client wasn't fully restarted, or its settings file has a mistake. Claude Desktop writes the server's errors to `%APPDATA%\Claude\logs\mcp-server-grip-screen.log`. |
 | `mcp library not installed` | The client starts a different Python. Use the `command` from `client-config.json`. |
 
+## FAQ
+
+**Is this a bot?** No. grip-screen is for addon development and testing with you at the PC. It pauses whenever you touch the mouse or keyboard, and Scroll Lock stops it. Don't use it to play unattended: Blizzard's rules on automation apply to you.
+
+**Which AI assistants does it work with?** It's tested with Claude Desktop. Any MCP client that can start a local stdio server and pass tool images to a model that can see them should work, such as Claude Code. A client that only connects to remote MCP servers by URL can't start it.
+
+**Does it work on Mac or Linux?** No. It uses Windows' own window capture and input functions.
+
+**Which WoW versions?** Retail, PTR, XPTR, Classic Beta and Forever, installed in Battle.net's default folder. You can point an entry at another folder, or add another installed WoW client as an entry, up to eight in all.
+
+**Can it see WoW behind other windows?** Yes. It captures the WoW window itself, so a browser or chat window on top doesn't get in the way. Input needs WoW in front, and `screen_focus` brings it there.
+
+**Does it send my screenshots anywhere?** grip-screen itself opens no network connections. It hands each picture to your AI client, which sends it to its model the way it sends everything else in the conversation.
+
+## Contributing
+
+Pull requests, bug reports and ideas are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says what's accepted, how an accepted change lands, and the licence of contributions, which is section 4 of [LICENSE](LICENSE). Security problems go privately to the address in [SECURITY.md](SECURITY.md).
+
 ## Licence
 
-grip-screen isn't open source. You may download it from this repository and run it on your own PC with your own AI assistant, and you may edit your installed allowlist. You may not share, modify or reuse it beyond that. The [LICENSE](LICENSE) file has the full terms.
+grip-screen isn't open source. You may download it from this repository, run it on your own PC with your own AI assistant, edit your installed allowlist, and fork it to send a pull request. You may not share, modify or reuse it beyond that. The [LICENSE](LICENSE) file has the full terms.
 
 grip-screen is unofficial and isn't affiliated with Blizzard Entertainment or with any maker of an AI assistant.
