@@ -1,5 +1,7 @@
 # grip-screen
 
+[![JesperLive/grip-screen MCP server](https://glama.ai/mcp/servers/JesperLive/grip-screen/badges/score.svg)](https://glama.ai/mcp/servers/JesperLive/grip-screen)
+
 **An MCP server that lets Claude, or any AI assistant, see and play-test World of Warcraft on Windows.**
 
 grip-screen is a local Model Context Protocol (MCP) server. Your AI client starts it, and the AI gets ten tools to take a screenshot of one World of Warcraft (WoW) window and send it keys, text and mouse input: open a frame, click a button, type a `/run` line, hold a movement key. It touches only the WoW clients in its allowlist, logs every action, and stops the moment you press Scroll Lock or touch the mouse.
