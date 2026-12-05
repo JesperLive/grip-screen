@@ -1,0 +1,120 @@
+{
+  "version": 2,
+  "targets": [
+    {
+      "id": "wow-retail",
+      "image_path": "C:\\Program Files (x86)\\World of Warcraft\\_retail_\\Wow.exe",
+      "window_class": "waApplication Window",
+      "capture": "window",
+      "input": [
+        "focus",
+        "type",
+        "key",
+        "click",
+        "move",
+        "scroll",
+        "drag"
+      ],
+      "keys": "*",
+      "modifiers": [
+        "shift",
+        "ctrl",
+        "alt"
+      ],
+      "max_hold_ms": 5000,
+      "max_text": 230
+    },
+    {
+      "id": "wow-ptr",
+      "image_path": "C:\\Program Files (x86)\\World of Warcraft\\_ptr_\\WowT.exe",
+      "window_class": "waApplication Window",
+      "capture": "window",
+      "input": [
+        "focus",
+        "type",
+        "key",
+        "click",
+        "move",
+        "scroll",
+        "drag"
+      ],
+      "keys": "*",
+      "modifiers": [
+        "shift",
+        "ctrl",
+        "alt"
+      ],
+      "max_hold_ms": 5000,
+      "max_text": 230
+    },
+    {
+      "id": "wow-xptr",
+      "image_path": "C:\\Program Files (x86)\\World of Warcraft\\_xptr_\\WowT.exe",
+      "window_class": "waApplication Window",
+      "capture": "window",
+      "input": [
+        "focus",
+        "type",
+        "key",
+        "click",
+        "move",
+        "scroll",
+        "drag"
+      ],
+      "keys": "*",
+      "modifiers": [
+        "shift",
+        "ctrl",
+        "alt"
+      ],
+      "max_hold_ms": 5000,
+      "max_text": 230
+    },
+    {
+      "id": "wow-classic-beta",
+      "image_path": "C:\\Program Files (x86)\\World of Warcraft\\_classic_beta_\\WowT.exe",
+      "window_class": "waApplication Window",
+      "capture": "window",
+      "input": [
+        "focus",
+        "type",
+        "key",
+        "click",
+        "move",
+        "scroll",
+        "drag"
+      ],
+      "keys": "*",
+      "modifiers": [
+        "shift",
+        "ctrl",
+        "alt"
+      ],
+      "max_hold_ms": 5000,
+      "max_text": 230
+    },
+    {
+      "id": "wow-forever",
+      "image_path": "C:\\Program Files (x86)\\World of Warcraft\\_forever_\\Wow.exe",
+      "window_class": "waApplication Window",
+      "capture": "window",
+      "input": [
+        "focus",
+        "type",
+        "key",
+        "click",
+        "move",
+        "scroll",
+        "drag"
+      ],
+      "keys": "*",
+      "modifiers": [
+        "shift",
+        "ctrl",
+        "alt"
+      ],
+      "max_hold_ms": 5000,
+      "max_text": 230
+    }
+  ]
+}

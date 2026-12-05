@@ -1,0 +1,196 @@
+grip-screen
+Copyright (c) 2026 Sataana (MrSataana / JesperLive)
+All Rights Reserved.
+Licence version 1.
+
+By downloading, installing or using the Work you accept this licence. If you
+do not accept it, do not download, install or use the Work.
+
+1. WHAT THIS COVERS
+
+"the Work" means every file in this distribution, including source code,
+scripts, configuration files and documentation.
+
+Software that the installation fetches from elsewhere, such as Python and the
+mcp package from the Python Package Index, is not part of the Work and is not
+covered by this licence. Each belongs to its own authors and is used under its
+own terms. No claim of ownership is made over any of it.
+
+2. WHAT YOU MAY DO
+
+Subject to section 3, you are granted a personal, non-exclusive,
+non-transferable, non-sublicensable and revocable permission to:
+
+    a) download one copy of the Work from a designated channel;
+    b) install that copy on a computer you own or control;
+    c) run it, unmodified, as a Model Context Protocol server for an AI
+       assistant that you use, and let that assistant call the tools it
+       provides;
+    d) edit grip_screen_allowlist.json in your installed copy so that it
+       matches the World of Warcraft clients installed on that computer; and
+    e) make the incidental copies that your operating system, Python and your
+       AI client create in the course of (b) to (d), together with one backup
+       copy.
+
+A designated channel is a place where the copyright holder publishes the Work
+under this licence. When this version of the licence was published, that was
+the grip-screen repository on GitHub, https://github.com/JesperLive/grip-screen.
+
+This permission is granted to you personally. It does not pass to anyone else,
+and it ends automatically if you breach section 3.
+
+3. WHAT YOU MAY NOT DO
+
+All rights not expressly granted in section 2 are reserved. Without limiting
+that, you may not:
+
+    a) copy, distribute, mirror, rehost, republish, upload or otherwise make
+       the Work or any part of it available to any other person, whether or not
+       for payment, and whether or not modified;
+    b) modify, adapt, translate, port or create derivative works of the Work,
+       or of any part of it, by any means, whether by hand or automated, and
+       including by paraphrasing or rewriting it, beyond what section 2(d)
+       allows;
+    c) extract, reuse or incorporate any portion of the Work, whether in its
+       original form or paraphrased or rewritten by any means, into any other
+       software, MCP server, addon, library, service or product;
+    d) sublicense the Work, or purport to place it or any part of it under any
+       other licence, including any open source licence;
+    e) sell, rent, lease or commercially exploit the Work;
+    f) use the Work or any part of it as input to train, fine tune, evaluate or
+       otherwise develop any machine learning model or dataset, including by
+       text and data mining; or
+    g) give the Work or any part of it to any automated system, including a
+       language model, coding assistant or agent, as input, context or
+       reference material in order to produce code, text or other material
+       for use outside the Work.
+
+Section 3(g) does not restrict:
+
+    - an AI assistant that you ask to read the Work in order to install,
+      configure, run, update, troubleshoot or remove your own copy, which is
+      how the Work is meant to be installed;
+    - the AI assistant you use calling the tools the Work provides while you
+      run it, which is what the Work is for; or
+    - assistive technology, such as a screen reader or a translation tool,
+      that you use to read or operate the Work.
+
+Sections 3(f) and 3(g) are an express reservation of rights, including for
+the purposes of Article 4(3) of Directive (EU) 2019/790 on copyright and
+related rights in the Digital Single Market, and of any equivalent law.
+
+A copy of the Work obtained from anywhere other than a designated channel is
+not authorised, and section 2 does not apply to it.
+
+4. GITHUB
+
+The Work is published in a public repository on GitHub. Nothing in this
+licence takes away the rights that GitHub's Terms of Service give other GitHub
+users to view and fork a public repository on GitHub. Those rights reach no
+further than GitHub's own features: a fork carries this licence with it, and
+viewing or forking grants none of the rights that section 3 reserves.
+
+5. THE SOURCE BEING READABLE IS NOT A GRANT
+
+The Work ships as readable source on purpose, so that you, and the AI
+assistant you use, can see exactly what it does before you run it.
+
+Being able to read a file is not permission to copy it, reuse it, or
+redistribute it. Nothing in section 2 or in the readability of these files
+grants any right listed in section 3.
+
+6. RIGHTS THIS LICENCE DOES NOT TOUCH
+
+Nothing in this licence excludes or restricts any act that a lawful user of a
+computer program is permitted to do by law and cannot be prevented by
+agreement. In the United Kingdom that includes the acts permitted by sections
+50A, 50B and 50BA of the Copyright, Designs and Patents Act 1988, and in the
+European Union the acts permitted by Articles 5 and 6 of Directive 2009/24/EC.
+Any term of this licence that would purport to restrict such an act does not
+apply to that act, and the rest of this licence continues in force.
+
+7. WHAT THE WORK PRODUCES
+
+The Work is a tool. Screen captures, logs and other output that it produces
+on your computer are not part of the Work and are not covered by this licence.
+
+8. YOUR RESPONSIBILITY
+
+The Work sends keyboard and mouse input to programs on your computer on the
+instructions of an AI assistant. You decide whether to run it, which AI
+assistant drives it and what that assistant may do, and you are responsible
+for what happens as a result. Scroll Lock stops it.
+
+Using the Work with World of Warcraft is subject to Blizzard Entertainment's
+terms, including its rules on automation and third party software. Keeping to
+them is your responsibility.
+
+9. TRADEMARKS AND THIRD PARTY RIGHTS
+
+This licence grants no right to use the name GRIP, the name grip-screen, or
+any associated logo or branding.
+
+The Work is unofficial software. It is not affiliated with, endorsed by, or
+sponsored by Blizzard Entertainment, Inc., or by any maker of an AI assistant
+or MCP client. World of Warcraft and Blizzard Entertainment are trademarks or
+registered trademarks of Blizzard Entertainment, Inc. in the United States
+and other countries.
+
+10. NO WARRANTY
+
+The Work is provided "as is", without warranty of any kind, express or implied,
+including the warranties of merchantability, fitness for a particular purpose
+and non-infringement.
+
+11. LIABILITY
+
+To the fullest extent permitted by law, the copyright holder is not liable for
+any claim, damages or other liability, whether in contract, tort or otherwise,
+arising from or in connection with the Work or its use.
+
+Nothing in this licence limits or excludes liability for death or personal
+injury caused by negligence, for fraud or fraudulent misrepresentation, or for
+any other liability that cannot lawfully be limited or excluded. If you are a
+consumer, this licence does not affect your statutory rights.
+
+12. TERMINATION
+
+The permission in section 2 ends automatically, without notice, if you breach
+section 3. On termination you must delete every copy of the Work in your
+possession or control.
+
+13. PERMISSION AND CONTACT
+
+Any use beyond section 2 requires express written permission from the copyright
+holder in advance. A permission may be limited to a purpose, a part of the Work
+or a period of time, and it may carry conditions. Unless it says otherwise, it
+requires this credit, shown in the description of the other work and in each
+file that holds the permitted material:
+
+    Contains material from grip-screen by Sataana, used with permission.
+
+Requests for permission, and reports of unauthorised copies, go to
+contact@griphub.dev.
+
+14. GOVERNING LAW
+
+This licence, and any dispute arising from it or from the Work, is governed by
+the law of England and Wales, and the courts of England and Wales have
+jurisdiction. If you are a consumer, you keep any right you have to bring
+proceedings in the courts of the country where you live, and any protection
+that the law of that country gives you and that cannot be excluded by
+agreement.
+
+15. SEVERABILITY
+
+If a court or other competent authority finds any part of this licence invalid
+or unenforceable, that part applies only to the extent that it can, and the
+rest of this licence continues in force.
+
+16. MORAL RIGHTS
+
+Sataana asserts the right to be identified as the author of the documentation
+and written text in the Work, under sections 77 and 78 of the Copyright,
+Designs and Patents Act 1988.
+
+Signed: Jesper Driessen (Sataana), 2026-12-05
