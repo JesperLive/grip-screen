@@ -10,6 +10,9 @@ It starts the server over stdio, asks for its tools and calls screen_status, whi
 log line and is never refused. It prints what it found and exits 0 only when all ten tools are there and the
 allowlist reads as read-only. The server's own messages, warnings included, go to verify_server.log beside
 the server, where they stay out of the way unless the check fails.
+
+On Linux and macOS the server refuses every call with reason windows_only, so there the check passes when all
+ten tools are listed and screen_status comes back refused that way.
 """
 
 from __future__ import annotations
@@ -60,6 +63,14 @@ async def check(server_py: str) -> int:
         print("status:    unreadable: %s" % text[:200])
         print("RESULT:    NOT OK")
         return 1
+    if sys.platform != "win32":
+        refused = bool(status.isError) and data.get("reason") == "windows_only"
+        print("platform:  %s, calls %s" % (sys.platform, "refused windows_only" if refused else "NOT refused as expected: " + text[:120]))
+        ok = not missing and refused
+        print("RESULT:    %s" % ("OK" if ok else "NOT OK"))
+        if not ok:
+            print("The server's own messages are in %s" % server_log_path(server_py))
+        return 0 if ok else 1
     allow = data.get("allowlist") or {}
     error = allow.get("error")
     print("allowlist: %s, read-only %s%s" % (allow.get("path"), allow.get("readonly"), (", error " + str(error)) if error else ""))

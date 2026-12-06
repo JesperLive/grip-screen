@@ -34,6 +34,8 @@ If your AI can't run commands on your PC, install it yourself:
 
 The installer puts grip-screen and a private Python environment in `%LOCALAPPDATA%\grip-screen`. It needs no administrator rights. Outside that folder it adds only the action log folder, `%USERPROFILE%\.grip-screen`, and pip's download cache.
 
+On Linux or macOS the server still starts and lists its ten tools, which is how MCP directories such as Glama inspect it, but it refuses every call with reason `windows_only`, sends no input and writes nothing.
+
 ## Safety
 
 - **Scroll Lock ON = stop.** Every tool except `screen_status` refuses while it's on, and anything already running lets go of the keys and buttons it holds. No Scroll Lock key? Windows' On-Screen Keyboard (`osk`) has one.

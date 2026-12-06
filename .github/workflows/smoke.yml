@@ -1,6 +1,8 @@
-# Smoke test: on a clean Windows runner, install the requirements, start the server the way an AI client
-# does, and require all ten tools and a read-only allowlist. GitHub-hosted runners only: this repository is
-# public, and a self-hosted runner on a public repository would run a fork's pull request on that machine.
+# Smoke test: on clean GitHub-hosted runners, install the requirements and start the server the way an AI
+# client does. On Windows it must list all ten tools and read the allowlist as read-only. On Linux, where
+# MCP directories such as Glama run it, it must list all ten tools and refuse every call windows_only.
+# GitHub-hosted runners only: this repository is public, and a self-hosted runner on a public repository
+# would run a fork's pull request on that machine.
 
 name: Smoke test
 
@@ -26,4 +28,20 @@ jobs:
       - name: Make the allowlist read-only
         run: attrib +R grip_screen_allowlist.json
       - name: Start the server and check its tools
+        run: python verify_install.py grip_screen_mcp.py
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        python-version: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install the requirements
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Start the server and check that it refuses every call
         run: python verify_install.py grip_screen_mcp.py

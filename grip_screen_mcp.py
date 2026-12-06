@@ -10,7 +10,8 @@ Lock as the stop switch, on which every tool but screen_status refuses and an ac
 holds. The design is hub/Projects/Hub/ScreenControl/spec.md, revision 2.1; the section numbers below are its.
 
 Created: 2026-12-05
-Updated: 2026-12-05 (first build, to spec revision 2.1)
+Updated: 2026-12-06 (starts on platforms other than Windows and refuses every call there windows_only);
+    2026-12-05 (first build, to spec revision 2.1)
 WoW Patch at last update: 12.1.7 Midnight (Retail LIVE)
 """
 
@@ -24,7 +25,6 @@ import functools
 import hashlib
 import json
 import math
-import msvcrt
 import ntpath
 import os
 import re
@@ -39,6 +39,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
+
+# msvcrt exists on Windows only; its two users (ActionLog and _InputLock) run there only.
+if sys.platform == "win32":
+    import msvcrt
+else:
+    msvcrt: Any = None
 
 # Part A. The FastMCP import guard. It prints to STDERR: stdout is the MCP channel (spec 11 A).
 try:
@@ -1255,7 +1261,13 @@ class INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("u", _INPUTUNION)]
 
 
-if ctypes.sizeof(ctypes.c_void_p) == 8 and ctypes.sizeof(INPUT) != 40:  # 10.1: asserted
+def input_size_wrong(platform, pointer_size, input_size):
+    """10.1: SendInput on x64 Windows needs a 40-byte INPUT. Elsewhere (a Linux registry build) INPUT is never
+    sent, and its size there (56) is no fault."""
+    return platform == "win32" and pointer_size == 8 and input_size != 40
+
+
+if input_size_wrong(sys.platform, ctypes.sizeof(ctypes.c_void_p), ctypes.sizeof(INPUT)):  # 10.1: asserted
     raise ImportError("INPUT is %d bytes on x64; SendInput needs 40" % ctypes.sizeof(INPUT))
 
 POINT = wintypes.POINT
@@ -3273,6 +3285,46 @@ class ScreenServer:
 # ----------------------------------------------------------------------------------------------------------------
 
 
+class OtherPlatformServer:
+    """The server build_app drives on a platform other than Windows: every tool refuses windows_only, seq and chain
+    null, the shape busy_result uses. It writes nothing: no log line, no state dir, no allowlist read."""
+
+    def _refuse(self, *_args):
+        detail = "grip-screen drives World of Warcraft windows on Windows only; this host runs %s." % sys.platform
+        body = {"status": "refused", "reason": "windows_only", "detail": detail, "seq": None, "chain": None}
+        return CallToolResult(content=[TextContent(type="text", text=json.dumps(body))], isError=True)
+
+    def screen_status(self):
+        return self._refuse()
+
+    def screen_capture(self, target, frame, region):
+        return self._refuse(target, frame, region)
+
+    def screen_focus(self, target, request_id):
+        return self._refuse(target, request_id)
+
+    def screen_type(self, target, text, key_before, key_after, request_id):
+        return self._refuse(target, text, key_before, key_after, request_id)
+
+    def screen_key(self, target, key, modifiers, hold_ms, request_id):
+        return self._refuse(target, key, modifiers, hold_ms, request_id)
+
+    def screen_click(self, target, frame, x, y, button, clicks, request_id):
+        return self._refuse(target, frame, x, y, button, clicks, request_id)
+
+    def screen_move(self, target, frame, x, y, request_id):
+        return self._refuse(target, frame, x, y, request_id)
+
+    def screen_scroll(self, target, frame, x, y, notches, request_id):
+        return self._refuse(target, frame, x, y, notches, request_id)
+
+    def screen_drag(self, target, frame, x1, y1, x2, y2, button, request_id):
+        return self._refuse(target, frame, x1, y1, x2, y2, button, request_id)
+
+    def screen_batch(self, target, steps, capture, request_id):
+        return self._refuse(target, steps, capture, request_id)
+
+
 def busy_result():
     """G0: refused busy, no log line, no token, seq and chain null."""
     body = {"status": "refused", "reason": "busy", "detail": BUSY_DETAIL, "seq": None, "chain": None}
@@ -3404,6 +3456,9 @@ def cli_main(argv=None):
             return 0
         print("BAD seq %s (line %d): %s" % (seq, n, why))
         return 1
+    if sys.platform != "win32":
+        build_app(OtherPlatformServer()).run()
+        return 0
     win = RealWin32()
     win.set_dpi_awareness()
     state_dir = Path.home() / STATE_DIR_NAME
