@@ -10,7 +10,7 @@ What it does, in order:
   3. Creates a private Python environment in <install folder>\venv-<version> and installs mcp 1.29.0 into
      it, so nothing else on this PC changes.
   4. Makes the allowlist read-only. grip-screen refuses to act while it is writable.
-  5. Checks which World of Warcraft clients the allowlist finds on this PC.
+  5. Checks which Dungeons and Dragons Online clients the allowlist finds on this PC.
   6. Starts the server once, the way an AI client will, and checks its ten tools (verify_install.py).
   7. Prints the values for your AI client's MCP settings and saves them to <install folder>\client-config.json.
 
@@ -113,14 +113,14 @@ Step 'Making the allowlist read-only'
 if (-not (Get-Item -LiteralPath $allow).IsReadOnly) { Fail "could not make $allow read-only" }
 Ok "$allow (to edit it: attrib -R, edit, attrib +R)"
 
-Step 'Looking for World of Warcraft clients'
+Step 'Looking for Dungeons and Dragons Online clients'
 try { $config = Get-Content -LiteralPath $allow -Raw | ConvertFrom-Json } catch { Fail "the allowlist is not valid JSON: $($_.Exception.Message)" }
 $foundAny = $false
 foreach ($target in $config.targets) {
     if (Test-Path -LiteralPath $target.image_path) { Ok ('{0,-18} {1}' -f $target.id, $target.image_path); $foundAny = $true }
     else { Warn ('{0,-18} not installed at {1}' -f $target.id, $target.image_path) }
 }
-if (-not $foundAny) { Warn 'No client found. If WoW is installed in another folder, edit image_path in the allowlist and run this again.' }
+if (-not $foundAny) { Warn 'No client found. If DDO is installed in another folder, edit image_path in the allowlist and run this again.' }
 
 Step 'Starting the server once to check it'
 & $venvPy (Join-Path $here 'verify_install.py') $server
