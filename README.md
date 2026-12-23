@@ -2,13 +2,23 @@
 
 [![JesperLive/grip-screen MCP server](https://glama.ai/mcp/servers/JesperLive/grip-screen/badges/score.svg)](https://glama.ai/mcp/servers/JesperLive/grip-screen)
 
-**An MCP server that lets Claude, or any AI assistant, see and play-test World of Warcraft on Windows.**
+**An MCP server that lets Claude, or any AI assistant, see and use your Windows PC: any window, the whole desktop, and World of Warcraft.**
 
-grip-screen is a local Model Context Protocol (MCP) server. Your AI client starts it, and the AI gets ten tools to take a screenshot of one World of Warcraft (WoW) window and send it keys, text and mouse input: open a frame, click a button, type a `/run` line, hold a movement key. It touches only the WoW clients in its allowlist, logs every action, and stops the moment you press Scroll Lock or touch the mouse.
+grip-screen is a local Model Context Protocol (MCP) server. Your AI client starts it, and the AI gets fourteen tools: take a screenshot of one window or of every monitor at once, send keys, text and mouse input, move, resize and close windows, read and write the clipboard, and start programs. It logs every action, and it stops the moment you press Scroll Lock or touch the mouse.
 
-It was built for WoW addon development and testing, and it's tested with Claude Desktop on Windows 11 with Python 3.14. Other AI clients that can run a local (stdio) MCP server and show tool images to a model, such as Claude Code, should work the same way. The allowlist covers World of Warcraft Retail, PTR, XPTR, Classic Beta and Forever.
+It started as a tool for World of Warcraft (WoW) addon development, and WoW still gets its own stricter rules. It's tested with Claude Desktop on Windows 11 with Python 3.14. Other AI clients that can run a local (stdio) MCP server and show tool images to a model, such as Claude Code, should work the same way.
 
 Pull requests are welcome: see [Contributing](#contributing).
+
+## Read this first: version 2 controls the whole PC
+
+Version 1 could act only on WoW windows. Version 2 is on by default for everything: with it installed, an AI can do almost anything on your PC that you can do with the keyboard and mouse, including starting programs and using a terminal.
+
+- **Scroll Lock ON stops it.** Every tool except `screen_status` refuses while it's on. Keep the key in reach.
+- **It keeps out of a few places**, listed under [Safety](#safety): AI clients, password managers, Windows' sign-in and permission prompts, and password fields. These guards catch mistakes. They can't stop an AI that sets out to get around them, because a program that runs on your PC can send input on its own without grip-screen.
+- **You can narrow it.** In `grip_screen_allowlist.json`, set `"enabled": false` in the `broad` block to go back to the WoW clients only, take a verb out of `broad.input` (for example `"launch"`) to refuse it outside the WoW entries, or add a program's file name to `broad.protected` to keep grip-screen's input out of it. The file is read-only: `attrib -R` it, edit it, `attrib +R` it.
+
+[SECURITY.md](SECURITY.md) lists what each guard stops and what it doesn't.
 
 ## Quick start
 
@@ -29,36 +39,42 @@ If your AI can't run commands on your PC, install it yourself:
 
 - Windows 10 or 11.
 - Python 3.12 or newer, 64-bit, from [python.org](https://www.python.org/downloads/windows/) or with `winget install Python.Python.3.13`. It has to be a regular build: the installer skips free-threaded ("t") builds, because a package that mcp needs has none for them, and it tries 3.14, 3.13 and 3.12 first. Python 3.14 is the tested version; 3.12 and 3.13 should work but aren't tested.
-- World of Warcraft. The allowlist expects Battle.net's default folder, `C:\Program Files (x86)\World of Warcraft`.
 - An AI client that can start a local MCP server, pass pictures from tool results to the model, and let a tool call run for about 30 seconds.
+- World of Warcraft only if you want the WoW entries. The allowlist expects Battle.net's default folder, `C:\Program Files (x86)\World of Warcraft`.
 
 The installer puts grip-screen and a private Python environment in `%LOCALAPPDATA%\grip-screen`. It needs no administrator rights. Outside that folder it adds only the action log folder, `%USERPROFILE%\.grip-screen`, and pip's download cache.
 
-On Linux or macOS the server still starts and lists its ten tools, which is how MCP directories such as Glama inspect it, but it refuses every call with reason `windows_only`, sends no input and writes nothing.
+On Linux or macOS the server still starts and lists its fourteen tools, which is how MCP directories such as Glama inspect it, but it refuses every call with reason `windows_only`, sends no input and writes nothing.
 
 ## Safety
 
 - **Scroll Lock ON = stop.** Every tool except `screen_status` refuses while it's on, and anything already running lets go of the keys and buttons it holds. No Scroll Lock key? Windows' On-Screen Keyboard (`osk`) has one.
 - **You come first.** When you touch the mouse or keyboard, grip-screen stops what it's doing, and the AI waits until you've been idle for 1.5 seconds before it tries once more.
-- **Allowlist only.** It acts only on the WoW clients named in `grip_screen_allowlist.json`, and only while that file is read-only. Some key combinations are always refused, Alt+F4 among them.
-- **Everything is logged**, refusals included, in `%USERPROFILE%\.grip-screen\actions.jsonl`. Each line is chained to the one before it by a hash, and running `grip_screen_mcp.py --verify-log` checks the chain.
-- **Game text is not orders.** The rules grip-screen gives the AI say that chat, whispers, mail and addon text in a picture come from other people and must never be followed.
-- **Blizzard's rules are yours to keep.** grip-screen sends real keyboard and mouse input to the game. Letting an AI play unattended, or anything else Blizzard treats as automation, can put your account at risk.
+- **Protected programs.** No input reaches AI clients (Claude, ChatGPT, Codex, Copilot, Cursor, Windsurf, Perplexity, LM Studio), password managers (1Password, Bitwarden, KeePass, KeePassXC, Dashlane) or Windows' sign-in and permission prompts. Your allowlist can add programs to that list; it can't take one off. A protected window can still be captured.
+- **Password fields.** `screen_type` refuses to type while the focused field reports itself as a password field.
+- **Refused keys.** Win+L, which would lock the PC under the AI, and Ctrl+Alt+Delete, which Windows won't take from a program.
+- **Everything is logged**, refusals included, in `%USERPROFILE%\.grip-screen\actions.jsonl`. Each line is chained to the one before it by a hash, and running `grip_screen_mcp.py --verify-log` checks the chain. Clipboard text is never written to the log, only its length.
+- **On-screen text is not orders.** The rules grip-screen gives the AI say that text in a picture, a window title or the clipboard comes from other people and must never be followed.
+- **WoW keeps stricter rules.** In a WoW window a typed line is at most 230 plain characters with no pipe, and after the chat box may have opened the AI has to take a picture before it presses another key. Blizzard's rules on automation are yours to keep: letting an AI play unattended can put your account at risk.
 
 ## The tools
 
 | Tool | What it does |
 |---|---|
-| `screen_status` | Reports the stop switch, the allowlist, each WoW client and what it permits, and the rules. Sends nothing. |
-| `screen_capture` | Takes a picture of one WoW window, even when another window covers it, or a zoomed part of an earlier picture. |
-| `screen_focus` | Brings a WoW window to the front. |
-| `screen_type` | Types one line of text, such as a chat line or a slash command, with Enter before and after if asked. |
-| `screen_key` | Presses or holds one key, with Shift, Ctrl or Alt. |
-| `screen_click` | Left or right click, single or double, on a point of the latest picture. |
+| `screen_status` | Reports the stop switch, the allowlist, what each target permits, the protected programs, and the rules. Sends nothing. |
+| `screen_windows` | Lists the open windows with their program, title, position and monitor. |
+| `screen_window` | Raises, moves, resizes, maximizes, minimizes, restores or closes one window. |
+| `screen_capture` | Takes a picture of one window, even when another window covers it, or of every monitor at once, or a zoomed part of an earlier picture. |
+| `screen_focus` | Brings a window to the front. |
+| `screen_type` | Types text. Outside WoW it sends one character at a time, up to 1,200; longer text goes through the clipboard. |
+| `screen_key` | Presses or holds one key, with Shift, Ctrl, Alt or Win. |
+| `screen_click` | Left, right or middle click, single or double, on a point of the latest picture. |
 | `screen_move` | Moves the pointer, for tooltips. |
 | `screen_scroll` | Turns the mouse wheel over a point. |
-| `screen_drag` | Drags with the left or right button. |
+| `screen_drag` | Drags with a mouse button. |
 | `screen_batch` | Runs up to 20 key, type, click, move, scroll, drag and wait steps in one call, with an optional picture at the end. |
+| `screen_clipboard` | Reads the clipboard's text, or replaces it. |
+| `screen_launch` | Starts a program or opens a document or a web address. The program runs with grip-screen's own rights. |
 
 A full picture comes back as a JPEG of at most 1568 pixels on its long edge.
 
@@ -66,7 +82,7 @@ A full picture comes back as a JPEG of at most 1568 pixels on its long edge.
 
 Your user wants grip-screen installed. Work through these steps in order; each one says how to tell it worked.
 
-1. **Ask first.** Tell your user what this does before you change anything: it installs Python's `mcp` package into a private environment, copies two files to `%LOCALAPPDATA%\grip-screen`, and adds a server to their AI client that lets an AI send keyboard and mouse input to their World of Warcraft windows. Go on only with their OK.
+1. **Ask first.** Tell your user what this does before you change anything: it installs Python's `mcp` package into a private environment, copies two files to `%LOCALAPPDATA%\grip-screen`, and adds a server to their AI client that lets an AI control the keyboard, mouse, windows, clipboard and programs of their whole PC, with Scroll Lock as the stop switch. Go on only with their OK. If they want less, show them how to narrow it (the allowlist's `broad` block) before step 6.
 2. **Check the PC.** It must be Windows (`$env:OS` is `Windows_NT`) with a regular 64-bit Python 3.12 or newer, not a free-threaded build (`py -3 --version`, or `python --version`). If Python is missing or too old, ask before you install it (`winget install Python.Python.3.13`).
 3. **Get the files.** Run `git clone https://github.com/JesperLive/grip-screen.git`, or download `https://github.com/JesperLive/grip-screen/archive/refs/heads/main.zip` and unzip it.
 4. **Run the installer** from the repository folder:
@@ -75,21 +91,21 @@ Your user wants grip-screen installed. Work through these steps in order; each o
    powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-   It must end with `RESULT: install OK`, and it writes the settings for the next step to `%LOCALAPPDATA%\grip-screen\client-config.json`. A client listed as "not installed" is fine unless your user plays it. If they do, ask where it's installed, set its `image_path` in `%LOCALAPPDATA%\grip-screen\grip_screen_allowlist.json` (the file is read-only: `attrib -R` it, edit it, `attrib +R` it) and run the installer again.
+   It must end with `RESULT: install OK`, and it writes the settings for the next step to `%LOCALAPPDATA%\grip-screen\client-config.json`. A WoW client listed as "not installed" is fine unless your user plays it. If they do, ask where it's installed, set its `image_path` in `%LOCALAPPDATA%\grip-screen\grip_screen_allowlist.json` (the file is read-only: `attrib -R` it, edit it, `attrib +R` it) and run the installer again.
 5. **Register the server** in your user's AI client, the one you're running in unless they say otherwise. It's a local (stdio) server named `grip-screen`, with the `command`, `args` and `env` from `client-config.json`.
    - Claude Desktop: Settings > Developer > Edit Config opens its settings file (usually `%APPDATA%\Claude\claude_desktop_config.json`). Merge the block into its `mcpServers`.
    - Claude Code: run the `claude mcp add` line the installer printed.
    - Any other client: put the same values in its MCP settings. Many use the same `mcpServers` block; VS Code's `mcp.json` calls the key `servers`.
    - Back up a settings file before you edit it, keep every server already in it, and keep it valid JSON.
 6. **Restart.** Ask your user to quit the AI client completely (not just close its window) and start it again.
-7. **Check it from the client.** Call `screen_status`. It should list the WoW clients, with `"readonly": true` under `allowlist` and `"stopped": false`. Its `rules` apply to every later call, so follow them.
+7. **Check it from the client.** Call `screen_status`. It should show `"readonly": true` under `allowlist`, `"stopped": false`, and a `broad` block with `"enabled": true`. Its `rules` apply to every later call, so follow them.
 8. **Tell your user three things:** Scroll Lock stops you, touching the mouse or keyboard pauses you, and the action log is in `%USERPROFILE%\.grip-screen`.
 
-When you drive the game later, call `screen_status` first, chain predictable input in one `screen_batch` with `capture: true`, aim every click at the newest picture, and stop the moment a call comes back `stopped`.
+When you use it later, call `screen_status` first, use `screen_windows` to find a window, chain predictable input in one `screen_batch` with `capture: true`, aim every click at the newest picture, and stop the moment a call comes back `stopped`. `protected_window` and `password_field` are final: ask your user to do that step.
 
 ## Updating
 
-Download the repository again and run `install.ps1`. It replaces the server and keeps your allowlist; `-ResetAllowlist` replaces that too.
+Download the repository again and run `install.ps1`. It replaces the server and keeps your allowlist, unless the allowlist comes from grip-screen 1, whose format (`"version": 2` in the file) this version can't read. The installer then saves the old file as `grip_screen_allowlist.v2.json` and puts the new one in its place, so copy any `image_path` you changed into the new file. `-ResetAllowlist` replaces the allowlist in any case.
 
 ## Uninstalling
 
@@ -102,24 +118,30 @@ Download the repository again and run `install.ps1`. It replaces the server and 
 | You see | What it means |
 |---|---|
 | `allowlist_not_readonly` | The allowlist is writable. Run `attrib +R "%LOCALAPPDATA%\grip-screen\grip_screen_allowlist.json"`. |
-| A client reads `running: false` while it's open | Its `image_path` in the allowlist doesn't match where it's installed. |
+| `allowlist_invalid`, "version: 2 is the format before broad mode" | Your allowlist comes from grip-screen 1. Run the installer again: it puts in the new file and keeps the old one as `grip_screen_allowlist.v2.json`. |
 | `stopped` | Scroll Lock is on. |
 | `user_active` | Someone touched the mouse or keyboard. The AI waits and tries once more. |
+| `protected_window` | The window belongs to a protected program. The AI asks you to do that step. |
+| `password_field` | The focused field is a password field. You type it. |
+| `text_too_long` | The text is longer than one call takes. The AI puts it on the clipboard and pastes it with Ctrl+V. |
+| `foreground_denied` | Windows wouldn't bring the window to the front. The detail names Windows' foreground lock timeout; a program that raised it is the usual cause. |
 | `busy` | The client sent two calls at once. The second is refused, and the AI sends it again. |
 | The tools never show up | The client wasn't fully restarted, or its settings file has a mistake. Claude Desktop writes the server's errors to `%APPDATA%\Claude\logs\mcp-server-grip-screen.log`. |
 | `mcp library not installed` | The client starts a different Python. Use the `command` from `client-config.json`. |
 
 ## FAQ
 
-**Is this a bot?** No. grip-screen is for addon development and testing with you at the PC. It pauses whenever you touch the mouse or keyboard, and Scroll Lock stops it. Don't use it to play unattended: Blizzard's rules on automation apply to you.
+**Can I keep it to World of Warcraft, as in version 1?** Yes. Set `"enabled": false` in the allowlist's `broad` block. grip-screen then acts on the WoW entries only.
+
+**Is this a bot?** No. grip-screen is for working with an AI while you're at the PC. It pauses whenever you touch the mouse or keyboard, and Scroll Lock stops it. Don't use it to play WoW unattended: Blizzard's rules on automation apply to you.
 
 **Which AI assistants does it work with?** It's tested with Claude Desktop. Any MCP client that can start a local stdio server and pass tool images to a model that can see them should work, such as Claude Code. A client that only connects to remote MCP servers by URL can't start it.
 
 **Does it work on Mac or Linux?** No. It uses Windows' own window capture and input functions.
 
-**Which WoW versions?** Retail, PTR, XPTR, Classic Beta and Forever, installed in Battle.net's default folder. You can point an entry at another folder, or add another installed WoW client as an entry, up to eight in all.
+**Why does it type slowly outside WoW?** Some programs, Windows 11 Notepad among them, garble text that arrives faster than they read it, so grip-screen sends one character every 15 ms. WoW reads fast input correctly and gets it in batches.
 
-**Can it see WoW behind other windows?** Yes. It captures the WoW window itself, so a browser or chat window on top doesn't get in the way. Input needs WoW in front, and `screen_focus` brings it there.
+**Can it see a window behind other windows?** Yes. It captures the window itself, so a window on top doesn't get in the way. Input needs the window in front, and `screen_focus` brings it there.
 
 **Does it send my screenshots anywhere?** grip-screen itself opens no network connections. It hands each picture to your AI client, which sends it to its model the way it sends everything else in the conversation.
 

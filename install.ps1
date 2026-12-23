@@ -5,13 +5,14 @@ What it does, in order:
   1. Checks that this is Windows and finds a regular 64-bit Python 3.12 or newer, trying 3.14, 3.13 and
      3.12 first. It skips free-threaded builds, for which mcp's pywin32 has no wheels.
   2. Copies grip_screen_mcp.py into the install folder (default %LOCALAPPDATA%\grip-screen), replacing an
-     older copy. It copies grip_screen_allowlist.json only when the folder has none yet, so your own edits
-     survive an update; -ResetAllowlist replaces it.
+     older copy. It copies grip_screen_allowlist.json only when the folder has none yet or holds one of an
+     older format, which it saves as grip_screen_allowlist.v<format>.json, so your own edits survive an
+     update; -ResetAllowlist replaces it.
   3. Creates a private Python environment in <install folder>\venv-<version> and installs mcp 1.29.0 into
      it, so nothing else on this PC changes.
   4. Makes the allowlist read-only. grip-screen refuses to act while it is writable.
   5. Checks which World of Warcraft clients the allowlist finds on this PC.
-  6. Starts the server once, the way an AI client will, and checks its ten tools (verify_install.py).
+  6. Starts the server once, the way an AI client will, and checks its fourteen tools (verify_install.py).
   7. Prints the values for your AI client's MCP settings and saves them to <install folder>\client-config.json.
 
 It never changes an AI client's own settings.
@@ -84,11 +85,27 @@ Copy-Item -LiteralPath (Join-Path $here 'grip_screen_mcp.py') -Destination $serv
 if (-not (Test-Path -LiteralPath $server)) { Fail "could not write $server" }
 Ok 'grip_screen_mcp.py'
 $allow = Join-Path $InstallDir 'grip_screen_allowlist.json'
+$shipped = Join-Path $here 'grip_screen_allowlist.json'
+$shippedVersion = (Get-Content -LiteralPath $shipped -Raw | ConvertFrom-Json).version
+$keep = $false
 if ((Test-Path -LiteralPath $allow) -and -not $ResetAllowlist) {
+    $installedVersion = $null
+    try { $installedVersion = (Get-Content -LiteralPath $allow -Raw | ConvertFrom-Json).version } catch { }
+    if ($installedVersion -eq $shippedVersion) {
+        $keep = $true
+    } else {
+        $tag = if ($null -ne $installedVersion) { $installedVersion } else { 'unreadable' }
+        $old = Join-Path $InstallDir ('grip_screen_allowlist.v{0}.json' -f $tag)
+        if (Test-Path -LiteralPath $old) { (Get-Item -LiteralPath $old).IsReadOnly = $false }
+        Copy-Item -LiteralPath $allow -Destination $old -Force
+        Warn "the installed allowlist is format version $tag, and this grip-screen reads version $shippedVersion only. Your old file is saved as $old; copy any image_path you changed into the new one."
+    }
+}
+if ($keep) {
     Ok 'grip_screen_allowlist.json kept as it is (-ResetAllowlist replaces it)'
 } else {
     if (Test-Path -LiteralPath $allow) { (Get-Item -LiteralPath $allow).IsReadOnly = $false }
-    Copy-Item -LiteralPath (Join-Path $here 'grip_screen_allowlist.json') -Destination $allow -Force
+    Copy-Item -LiteralPath $shipped -Destination $allow -Force
     Ok 'grip_screen_allowlist.json'
 }
 

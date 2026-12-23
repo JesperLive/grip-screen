@@ -7,12 +7,12 @@ install.ps1 runs this for you. To run it by hand, use the Python that runs the s
 (venv-3.14 is the environment's folder when install.ps1 built it from Python 3.14.)
 
 It starts the server over stdio, asks for its tools and calls screen_status, which sends no input, writes no
-log line and is never refused. It prints what it found and exits 0 only when all ten tools are there and the
+log line and is never refused. It prints what it found and exits 0 only when all fourteen tools are there and the
 allowlist reads as read-only. The server's own messages, warnings included, go to verify_server.log beside
 the server, where they stay out of the way unless the check fails.
 
 On Linux and macOS the server refuses every call with reason windows_only, so there the check passes when all
-ten tools are listed and screen_status comes back refused that way.
+fourteen tools are listed and screen_status comes back refused that way.
 """
 
 from __future__ import annotations
@@ -24,6 +24,8 @@ import sys
 
 EXPECTED_TOOLS = {
     "screen_status",
+    "screen_windows",
+    "screen_window",
     "screen_capture",
     "screen_focus",
     "screen_type",
@@ -33,6 +35,8 @@ EXPECTED_TOOLS = {
     "screen_scroll",
     "screen_drag",
     "screen_batch",
+    "screen_clipboard",
+    "screen_launch",
 }
 
 

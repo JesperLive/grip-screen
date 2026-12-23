@@ -1,6 +1,6 @@
 # Smoke test: on clean GitHub-hosted runners, install the requirements and start the server the way an AI
-# client does. On Windows it must list all ten tools and read the allowlist as read-only. On Linux, where
-# MCP directories such as Glama run it, it must list all ten tools and refuse every call windows_only.
+# client does. On Windows it must list all fourteen tools and read the allowlist as read-only. On Linux, where
+# MCP directories such as Glama run it, it must list all fourteen tools and refuse every call windows_only.
 # GitHub-hosted runners only: this repository is public, and a self-hosted runner on a public repository
 # would run a fork's pull request on that machine.
 

@@ -1,5 +1,49 @@
 {
-  "version": 2,
+  "version": 3,
+  "broad": {
+    "enabled": true,
+    "capture": "window",
+    "input": [
+      "focus",
+      "type",
+      "key",
+      "click",
+      "move",
+      "scroll",
+      "drag",
+      "window",
+      "clipboard",
+      "launch"
+    ],
+    "keys": "*",
+    "modifiers": [
+      "shift",
+      "ctrl",
+      "alt",
+      "win"
+    ],
+    "max_hold_ms": 10000,
+    "max_text": 1200,
+    "protected": [
+      "claude.exe",
+      "chatgpt.exe",
+      "codex.exe",
+      "copilot.exe",
+      "cursor.exe",
+      "windsurf.exe",
+      "perplexity.exe",
+      "lm studio.exe",
+      "1password.exe",
+      "bitwarden.exe",
+      "keepass.exe",
+      "keepassxc.exe",
+      "dashlane.exe",
+      "consent.exe",
+      "credentialuibroker.exe",
+      "logonui.exe",
+      "lockapp.exe"
+    ]
+  },
   "targets": [
     {
       "id": "wow-retail",

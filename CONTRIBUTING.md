@@ -16,9 +16,10 @@ For anything bigger than a small fix, open an issue first, so we agree on the ch
 Some changes won't be accepted, however well they're made:
 
 - anything meant to let an AI play unattended, or to get around Blizzard's rules on automation;
-- widening grip-screen beyond the World of Warcraft clients in its allowlist;
+- taking a program off the protected list, or letting the allowlist lift one;
 - removing or weakening a safety fence: Scroll Lock as the stop switch, the pause when the user touches the mouse
-  or keyboard, the read-only allowlist, the refused key combinations, or the action log.
+  or keyboard, the read-only allowlist, the protected programs, the password-field check, the refused key
+  combinations, or the action log.
 
 ## The licence of your contribution
 
@@ -50,13 +51,14 @@ carries your change, and you're credited either way.
    C:\gs-dev\venv-3.14\Scripts\python.exe verify_install.py C:\gs-dev\grip_screen_mcp.py
    ```
 
-4. Try the change for real from an AI client, with WoW running, and say in the pull request what you tried.
+4. Try the change for real from an AI client, with the program it acts on running (WoW for a WoW entry), and say
+   in the pull request what you tried.
 
 Keep to what the server already uses: the Python standard library and `mcp`. A new dependency needs an issue
 first. Keep files plain ASCII, and match the style of the file you change.
 
-Every pull request runs two checks: the Windows smoke test, which installs the requirements on a clean runner,
-starts the server and expects all ten tools, and the commit trailer check.
+Every pull request runs two checks: the smoke test, which installs the requirements on clean Windows and Linux
+runners, starts the server and expects all fourteen tools, and the commit trailer check.
 
 ## Security problems
 
