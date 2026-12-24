@@ -9,11 +9,13 @@ grip_screen_allowlist.json beside this file, refused while it is writable, whose
 can narrow it again; the protected programs and password fields that get no input; an append-only, hash-chained
 JSONL log of every action and every refusal, in the state dir; and Scroll Lock as the stop switch, on which every
 tool but screen_status refuses and an action in progress releases what it holds. No guard here stops a deliberately
-hostile session. The design is hub/Projects/Hub/ScreenControl/spec.md, revision 3.1; the section numbers below are
+hostile session. The design is hub/Projects/Hub/ScreenControl/spec.md, revision 3.2; the section numbers below are
 its, and section 20 is broad mode.
 
 Created: 2026-12-05
-Updated: 2026-12-23 (spec revision 3.1: outside WoW text goes one UTF-16 unit at a time, 15 ms apart, at most 1200 per
+Updated: 2026-12-24 (spec revision 3.2: screen_status reports integrity levels, input to a window whose program runs
+    above the server's level is refused target_elevated, and capture_failed names PrintWindow's error);
+    2026-12-23 (spec revision 3.1: outside WoW text goes one UTF-16 unit at a time, 15 ms apart, at most 1200 per
     call, and the screen_launch result names its method);
     2026-12-22 (spec revision 3.0, broad mode: every window and the desktop, the whole keyboard, Unicode text,
     window control, the clipboard, program start, and the protected-window and password-field guards);
@@ -150,6 +152,10 @@ GA_ROOT = 2
 SW_RESTORE = 9
 SM_SWAPBUTTON = 23
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+TOKEN_QUERY = 0x0008
+TOKEN_INTEGRITY_LEVEL = 25
+INTEGRITY_BANDS = ("untrusted", "low", "medium", "high", "system")  # spec section 20.12 (a), 0x1000 apart
+ERROR_ACCESS_DENIED = 5
 STILL_ACTIVE = 259
 DESKTOP_READOBJECTS = 0x0001
 UOI_NAME = 2
@@ -476,6 +482,7 @@ REASON_CODES = frozenset(
         "possible_misdelivery",
         # Revision 3.0, sections 20.2 to 20.6.
         "protected_window",
+        "target_elevated",
         "password_field",
         "use_entry",
         "text_surrogate",
@@ -505,21 +512,23 @@ _GATE_CODES = (
     "busy, stopped, rate_limited, allowlist_missing, allowlist_invalid, allowlist_not_readonly, unknown_target,"
     " not_permitted"
 )
-_INPUT_CODES = (
+_WINDOW_CODES = (
     "request_id_invalid, duplicate_request, no_window, ambiguous_window, protected_window, use_entry,"
     " desktop_locked, modifier_held, button_held, user_active (with retry_after_ms), foreground_denied,"
     " log_unavailable, internal_error"
 )
+_INPUT_CODES = "target_elevated, " + _WINDOW_CODES  # 20.12 (c): screen_focus and screen_window never refuse it
 _ABORT_CODES = (
-    "stopped, deadline, focus_lost, protected_window, use_entry, user_active, modifier_held, button_held,"
-    " window_gone, sendinput_short"
+    "stopped, deadline, focus_lost, protected_window, target_elevated, use_entry, user_active, modifier_held,"
+    " button_held, window_gone, sendinput_short"
 )
 _FRAME_CODES = "frame_unknown, frame_expired, frame_superseded, window_changed, frame_geometry_changed, out_of_frame"
 
 TOOL_TEXT = {
     "screen_status": (
-        "Report the server, the stop switch, the foreground lock timeout, the allowlist (path, sha256, read-only),"
-        " what broad mode permits and which programs are protected, each WoW target (running, window, what it"
+        "Report the server and its integrity level, the stop switch, the foreground lock timeout, the allowlist"
+        " (path, sha256, read-only), what broad mode permits and which programs are protected, each WoW target"
+        " (running, window, integrity level, elevated when that level is above the server's or unknown, what it"
         " permits, its flags and newest frame), held-input journals, the batch and rate limits, the log head and the"
         " rules. Never refused, spends no rate token, writes no log line."
     ),
@@ -532,7 +541,7 @@ TOOL_TEXT = {
     ),
     "screen_focus": (
         "Bring the window forward (SetForegroundWindow, then AppActivate). Returns the method and the wait."
-        " Refusals: " + _GATE_CODES + ", " + _INPUT_CODES + "."
+        " Refusals: " + _GATE_CODES + ", " + _WINDOW_CODES + "."
     ),
     "screen_type": (
         "Type one line of text by Unicode injection into whatever has keyboard focus in the window, with optional"
@@ -614,7 +623,7 @@ TOOL_TEXT = {
     "screen_window": (
         "Act on one window: action raise, minimize, maximize, restore, move (x, y in screen pixels), resize (w, h) or"
         " close (WM_CLOSE, so the program may ask to save; closed then reads false). Returns rect, minimized and"
-        " closed. Refusals: " + _GATE_CODES + ", window_action_invalid, " + _INPUT_CODES + "."
+        " closed. Refusals: " + _GATE_CODES + ", window_action_invalid, " + _WINDOW_CODES + "."
     ),
     "screen_clipboard": (
         "Action read returns the clipboard's text; action write replaces it with text, any Unicode, line breaks"
@@ -1765,6 +1774,13 @@ _SIGS = {
         "GlobalUnlock": (_W.BOOL, [_W.HANDLE]),
         "GlobalSize": (ctypes.c_size_t, [_W.HANDLE]),
         "GlobalFree": (_W.HANDLE, [_W.HANDLE]),
+        "GetCurrentProcess": (_W.HANDLE, []),
+    },
+    "advapi32": {
+        "OpenProcessToken": (_W.BOOL, [_W.HANDLE, _W.DWORD, _P(_W.HANDLE)]),
+        "GetTokenInformation": (_W.BOOL, [_W.HANDLE, ctypes.c_int, ctypes.c_void_p, _W.DWORD, _P(_W.DWORD)]),
+        "GetSidSubAuthorityCount": (_P(ctypes.c_ubyte), [ctypes.c_void_p]),
+        "GetSidSubAuthority": (_P(_W.DWORD), [ctypes.c_void_p, _W.DWORD]),
     },
     "dwmapi": {
         "DwmGetWindowAttribute": (ctypes.c_long, [_W.HWND, _W.DWORD, ctypes.c_void_p, _W.DWORD]),
@@ -1810,6 +1826,11 @@ _SIGS = {
 }
 
 
+def integrity_band(rid):
+    """20.12 (a): the name of the band an integrity label's last subauthority falls in."""
+    return INTEGRITY_BANDS[min(rid // 0x1000, len(INTEGRITY_BANDS) - 1)]
+
+
 def _h(value):
     """A handle or HWND return value as an int, 0 for NULL."""
     return int(value or 0)
@@ -1831,6 +1852,7 @@ class RealWin32:
         self._fns: dict[str, Any] | None = None
         self._gdiplus_token = None
         self._encoded = 0
+        self.print_error: int | None = None  # 20.12 (d): PrintWindow's error in the newest capture, None without one
 
     def _bind(self) -> dict[str, Any]:
         if self._fns is None:
@@ -1964,6 +1986,38 @@ class RealWin32:
         finally:
             f["CloseHandle"](h)
 
+    def integrity(self, pid):
+        """20.12 (a): the integrity band of a process, or None when it cannot be read."""
+        f = self._bind()
+        h = f["OpenProcess"](PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not h:
+            return None
+        try:
+            return self._token_band(f, h)
+        finally:
+            f["CloseHandle"](h)
+
+    def own_integrity(self):
+        """20.12 (a): the band of this process, whose pseudo handle needs no close."""
+        f = self._bind()
+        return self._token_band(f, f["GetCurrentProcess"]())
+
+    def _token_band(self, f, process):
+        token = wintypes.HANDLE()
+        if not f["OpenProcessToken"](process, TOKEN_QUERY, ctypes.byref(token)):
+            return None
+        try:
+            # A TOKEN_MANDATORY_LABEL: the pointer to its SID comes first, and the SID follows in the same buffer.
+            buf = ctypes.create_string_buffer(256)
+            size = wintypes.DWORD()
+            if not f["GetTokenInformation"](token, TOKEN_INTEGRITY_LEVEL, buf, len(buf), ctypes.byref(size)):
+                return None
+            sid = ctypes.c_void_p.from_buffer(buf)
+            last = f["GetSidSubAuthorityCount"](sid)[0] - 1
+            return integrity_band(f["GetSidSubAuthority"](sid, last)[0])
+        finally:
+            f["CloseHandle"](token)
+
     def long_path(self, p):
         buf = ctypes.create_unicode_buffer(32768)
         n = self._bind()["GetLongPathNameW"](p, buf, 32768)
@@ -2063,6 +2117,7 @@ class RealWin32:
 
     def capture_screen(self, src, out):
         """20.2: a rect of the virtual screen, src counted from its origin, copied from the screen's own DC."""
+        self.print_error = None
         f = self._bind()
         ox, oy = self.virtual_screen()[:2]
         screen = f["GetDC"](None)
@@ -2074,6 +2129,7 @@ class RealWin32:
             f["ReleaseDC"](None, screen)
 
     def _print_window(self, hwnd, size, flag, src, out):
+        self.print_error = None
         f = self._bind()
         cw, ch = size
         if cw <= 0 or ch <= 0:
@@ -2091,7 +2147,9 @@ class RealWin32:
             try:
                 old = f["SelectObject"](memdc, hbm)
                 try:
+                    ctypes.set_last_error(0)  # a failure that sets no error must not report an older call's
                     if not f["PrintWindow"](hwnd, memdc, flag):
+                        self.print_error = ctypes.get_last_error()
                         return None
                     f["GdiFlush"]()
                     if (sx, sy, sw, sh) == (0, 0, cw, ch) and (ow, oh) == (cw, ch):
@@ -2534,6 +2592,7 @@ class ScreenServer:
         self._last_sha: dict[int, str] = {}
         self._requests = RequestLedger()
         self._own: tuple[int, int] | None = None
+        self._level: str | None = None  # 20.12: this process's integrity band, read once
         self._held: list[HeldItem] = []
         self._pid = os.getpid()
         self._created_value: Any = None
@@ -2737,13 +2796,42 @@ class ScreenServer:
         name = ntpath.basename(image).casefold()
         return name in DENIED_IMAGE_NAMES or (self._allow is not None and name in self._allow.broad.protected)
 
-    def _pids_fault(self, pids):
-        """protected_window when any of these processes is protected, else None."""
+    def _own_level(self):
+        """20.12 (a): the server's own integrity band, kept once read."""
+        if self._level is None:
+            self._level = self.win.own_integrity()
+        return self._level
+
+    def _above(self, level):
+        """20.12 (b): this level is above the server's; one that cannot be read counts as above."""
+        own = self._own_level()
+        if level is None or own is None:
+            return True
+        return INTEGRITY_BANDS.index(level) > INTEGRITY_BANDS.index(own)
+
+    def _levels(self, level):
+        """20.12 (c): both levels and the two ways out, for a refusal's detail."""
+        shown = "could not be read" if level is None else "is %s" % level
+        return (
+            "its integrity level %s and the server's is %s; start the AI client as administrator, or start that"
+            " program without it" % (shown, self._own_level() or "unknown")
+        )
+
+    def _pids_fault(self, pids, elevated=False):
+        """protected_window when any of these processes is protected; with elevated, for keyboard and mouse input,
+        then target_elevated when any runs above the server's integrity level (20.12 (c)); else None."""
+        images = []
         for pid in pids:
             image = self.win.image_path(pid)
             if self._image_protected(image):
                 name = ntpath.basename(image or "") or "a program whose image cannot be read"
                 return ("protected_window", "%s gets no input" % name)
+            images.append(image)
+        if elevated:
+            for pid, image in zip(pids, images, strict=True):
+                level = self.win.integrity(pid)
+                if self._above(level):
+                    return ("target_elevated", "%s gets no input: %s" % (ntpath.basename(image), self._levels(level)))
         return None
 
     def _check_request(self, call, request_id):
@@ -2794,16 +2882,16 @@ class ScreenServer:
             return self.win.client_size(tgt.hwnd)
         return tuple((self.win.window_rect(tgt.hwnd) if tgt.hwnd else self.win.virtual_screen())[2:])
 
-    def _window(self, call, entry, mouse, capture=False):
-        """G6's first part: resolve the one window; every verb but capture refuses a protected one, and capture and
-        every mouse verb refuse a minimized one."""
+    def _window(self, call, entry, mouse, capture=False, elevated=False):
+        """G6's first part: resolve the one window; every verb but capture refuses a protected one, keyboard and mouse
+        input (elevated) one above the server's integrity level, and capture and every mouse verb a minimized one."""
         tgt, err = self._resolve(entry)
         if err is not None or tgt is None:
             code, detail = err or ("no_window", "")
             return None, self._refuse(call, code, detail)
         call.target = {"id": entry.id, "pid": tgt.pid, "hwnd": tgt.hwnd, "image": tgt.image}
         if not capture and tgt.hwnd:
-            fault = self._pids_fault([tgt.pid])
+            fault = self._pids_fault([tgt.pid], elevated=elevated)
             if fault is not None:
                 return None, self._refuse(call, *fault)
         if mouse and tgt.hwnd and self.win.is_iconic(tgt.hwnd):
@@ -3093,7 +3181,7 @@ class ScreenServer:
         return self.win.pid_at(sx, sy) == tgt.pid
 
     def _point_fault(self, tgt, sx, sy):
-        """10.5 and 20.5 (a): (code, detail) when the point must get no mouse input, or None."""
+        """10.5, 20.5 (a) and 20.12 (c): (code, detail) when the point must get no mouse input, or None."""
         w = self.win
         covered = ("point_covered", "(%d, %d) is covered by another window" % (sx, sy))
         if tgt.kind == "wow":
@@ -3101,7 +3189,7 @@ class ScreenServer:
         root = w.root_at(sx, sy)
         if not root:
             return ("point_covered", "(%d, %d) has no window under it" % (sx, sy))
-        fault = self._pids_fault([w.window_pid(root), w.pid_at(sx, sy)])
+        fault = self._pids_fault([w.window_pid(root), w.pid_at(sx, sy)], elevated=True)
         if fault is not None:
             return fault
         if tgt.kind == "window":
@@ -3114,12 +3202,12 @@ class ScreenServer:
         return None if entry is None else ("use_entry", "that window is %s; use target %s" % (entry.id, entry.id))
 
     def _focus_fault(self, tgt):
-        """20.5 (a) for keyboard input outside WoW: the window in front and the one holding the focus."""
+        """20.5 (a) and 20.12 (c) for keyboard input outside WoW: the window in front and the one holding the focus."""
         root = self.win.foreground_root()
         if not root:
             return ("focus_lost", "no window is in front")
         focus = self.win.focus_pid(root)
-        fault = self._pids_fault([self.win.window_pid(root)] + ([] if focus is None else [focus]))
+        fault = self._pids_fault([self.win.window_pid(root)] + ([] if focus is None else [focus]), elevated=True)
         if fault is None and tgt.kind == "desktop":
             fault = self._use_entry(root)
         return fault
@@ -3513,6 +3601,16 @@ class ScreenServer:
         pid = self.win.window_pid(hwnd) if hwnd else 0
         return {"hwnd": hwnd, "pid": pid, "image": self.win.image_path(pid) if pid else None}
 
+    def _capture_fault(self, tgt):
+        """20.12 (d): why a capture came back empty, PrintWindow's own error when it had one."""
+        error = self.win.print_error
+        if error is None:
+            return "PrintWindow or a GDI step failed"
+        if error != ERROR_ACCESS_DENIED:
+            return "PrintWindow: error %d" % error
+        level = self.win.integrity(tgt.pid)
+        return "PrintWindow: access denied (error 5)" + ("; " + self._levels(level) if self._above(level) else "")
+
     def _grab(self, tgt, client, src):
         """9: the capture, checks and encode; raises _Abort with a capture code."""
         cw, ch = client
@@ -3534,7 +3632,7 @@ class ScreenServer:
         else:
             buf = self.win.capture_screen(src, (ow, oh))
         if buf is None:
-            raise _Abort("capture_failed", "PrintWindow or a GDI step failed")
+            raise _Abort("capture_failed", self._capture_fault(tgt))
         _mean, stddev = frame_stats(buf, ow, oh)
         warning = None
         if stddev < BLACK_STDDEV:
@@ -3717,6 +3815,8 @@ class ScreenServer:
                 "running": tgt is not None,
                 "pid": None,
                 "hwnd": None,
+                "integrity": None,
+                "elevated": None,
                 "foreground": False,
                 "minimized": False,
                 "client": None,
@@ -3733,9 +3833,12 @@ class ScreenServer:
             if tgt is not None:
                 newest = self._newest.get(tgt.hwnd)
                 changed = self._marker_read("changed", tgt)
+                level = w.integrity(tgt.pid)
                 row.update(
                     pid=tgt.pid,
                     hwnd=tgt.hwnd,
+                    integrity=level or "unknown",
+                    elevated=self._above(level),
                     foreground=w.foreground_root() == tgt.hwnd,
                     minimized=bool(w.is_iconic(tgt.hwnd)),
                     client=list(w.client_size(tgt.hwnd)),
@@ -3780,6 +3883,7 @@ class ScreenServer:
             "version": 3,
             "pid": self._pid,
             "parent_pid": os.getppid(),
+            "integrity": self._own_level() or "unknown",
             "stopped": w.scroll_lock_on(),
             "stop_key": "Scroll Lock",
             "user_idle_ms": tick_diff(w.tick_now(), w.last_input_tick()),
@@ -3886,7 +3990,7 @@ class ScreenServer:
         res = self._check_request(call, request_id)
         if res is not None:
             return res
-        tgt, res = self._window(call, entry, mouse=False)
+        tgt, res = self._window(call, entry, mouse=False, elevated=True)
         if res is not None or tgt is None:
             return res
         check = functools.partial(self._key_flags, tgt, False, bool(ENTER_KEYS & {key_before, key_after}))
@@ -3912,7 +4016,7 @@ class ScreenServer:
         res = self._check_request(call, request_id)
         if res is not None:
             return res
-        tgt, res = self._window(call, entry, mouse=False)
+        tgt, res = self._window(call, entry, mouse=False, elevated=True)
         if res is not None or tgt is None:
             return res
         check = functools.partial(self._key_flags, tgt, key == "Escape", key in ENTER_KEYS)
@@ -3936,7 +4040,7 @@ class ScreenServer:
         res = self._check_request(call, request_id)
         if res is not None:
             return res
-        tgt, res = self._window(call, entry, mouse=True)
+        tgt, res = self._window(call, entry, mouse=True, elevated=True)
         if res is not None or tgt is None:
             return res
         client = self._size(tgt)
@@ -4016,7 +4120,7 @@ class ScreenServer:
         if res is not None:
             return res
         mouse_steps = [s for s in steps if s["op"] in MOUSE_OPS]
-        tgt, res = self._window(call, entry, mouse=bool(mouse_steps))
+        tgt, res = self._window(call, entry, mouse=bool(mouse_steps), elevated=True)
         if res is not None or tgt is None:
             return res
         rec = None

@@ -125,6 +125,8 @@ Download the repository again and run `install.ps1`. It replaces the server and 
 | `password_field` | The focused field is a password field. You type it. |
 | `text_too_long` | The text is longer than one call takes. The AI puts it on the clipboard and pastes it with Ctrl+V. |
 | `foreground_denied` | Windows wouldn't bring the window to the front. The detail names Windows' foreground lock timeout; a program that raised it is the usual cause. |
+| `target_elevated` | The program runs with more rights than your AI client, usually because it was started as administrator, so Windows would drop the keys and clicks. Start the AI client as administrator too, or start the program without it. |
+| `capture_failed`, "access denied (error 5)" | The same cause in a capture: the program runs with more rights than your AI client. |
 | `busy` | The client sent two calls at once. The second is refused, and the AI sends it again. |
 | The tools never show up | The client wasn't fully restarted, or its settings file has a mistake. Claude Desktop writes the server's errors to `%APPDATA%\Claude\logs\mcp-server-grip-screen.log`. |
 | `mcp library not installed` | The client starts a different Python. Use the `command` from `client-config.json`. |
