@@ -101,7 +101,7 @@ Your user wants grip-screen installed. Work through these steps in order; each o
 7. **Check it from the client.** Call `screen_status`. It should show `"readonly": true` under `allowlist`, `"stopped": false`, and a `broad` block with `"enabled": true`. Its `rules` apply to every later call, so follow them.
 8. **Tell your user three things:** Scroll Lock stops you, touching the mouse or keyboard pauses you, and the action log is in `%USERPROFILE%\.grip-screen`.
 
-When you use it later, call `screen_status` first, use `screen_windows` to find a window, chain predictable input in one `screen_batch` with `capture: true`, aim every click at the newest picture, and stop the moment a call comes back `stopped`. `protected_window` and `password_field` are final: ask your user to do that step.
+When you use it later, call `screen_status` first, use `screen_windows` to find a window, chain predictable input in one `screen_batch` with `capture: true`, aim every click at the newest picture, and stop the moment a call comes back `stopped`. `protected_window`, `password_field` and `target_elevated` are final: ask your user to do that step, which for `target_elevated` means one of the two fixes it names.
 
 ## Updating
 
