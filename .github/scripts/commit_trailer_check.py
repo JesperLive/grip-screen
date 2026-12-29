@@ -9,6 +9,28 @@ AI_MEASURED = ("anthropic", "claude")
 
 AI_VENDORS = ("openai", "chatgpt", "copilot", "gemini", "codex", "devin", "aider", "gpt-")
 
+PERSON_NAMES = ("claude", "devin")
+PRODUCT_WORDS = (
+    "opus",
+    "sonnet",
+    "haiku",
+    "fable",
+    "mythos",
+    "instant",
+    "code",
+    "ai",
+    "agent",
+    "assistant",
+    "bot",
+    "cli",
+    "desktop",
+    "cowork",
+    "model",
+    "integration",
+)
+TOOL_KEY_WORDS = ("generated", "created", "written", "built", "made", "assisted")
+TOOL_ADDRESS_MARKS = ("[bot]", "noreply@", "no-reply@", "devin-ai", "claude-code")
+
 
 ATTRIBUTION_KEY_SUFFIXES = ("-by", "-with")
 ATTRIBUTION_KEYS = ("author", "co-author", "coauthor", "cc", "co-authors", "coauthors")
@@ -41,8 +63,29 @@ def trailer_value(line):
     return value.strip().lower()
 
 
-def signals(value_lower):
-    return [s for s in (*AI_MEASURED, *AI_VENDORS) if s in value_lower]
+_NOT_A_NAME_RE = re.compile(r"[]0-9()[{}@,;:/\\&+*_|#!?=]")
+
+
+def is_person(line, name):
+    key = trailer_key(_LEAD_RE.sub("", line, count=1))
+    if key.endswith("-with") or key.startswith(TOOL_KEY_WORDS):
+        return False
+    who, _sep, rest = line.partition(":")[2].partition("<")
+    address, _sep, after = rest.lower().partition(">")
+    if name in after or any(mark in address for mark in TOOL_ADDRESS_MARKS):
+        return False
+    if _NOT_A_NAME_RE.search(who) or who.lower().count(name) != 1:
+        return False
+    words = [w for w in re.split(r"[ \t-]+", who) if w]
+    low = [w.lower() for w in words]
+    if name not in low or any(w in PRODUCT_WORDS for w in low):
+        return False
+    return any(w.lower() != name and not re.match(r"[a-z.']", w) for w in words)
+
+
+def signals(line):
+    value = trailer_value(line)
+    return [s for s in (*AI_MEASURED, *AI_VENDORS) if s in value and not (s in PERSON_NAMES and is_person(line, s))]
 
 
 def trailer_findings(trailers):
@@ -52,10 +95,9 @@ def trailer_findings(trailers):
             continue
         if not is_attribution(line):
             continue
-        value = trailer_value(line)
-        hits = signals(value)
+        hits = signals(line)
         if hits:
-            found.append((line, value, hits))
+            found.append((line, trailer_value(line), hits))
     return found
 
 
@@ -72,9 +114,8 @@ def attribution_line(line):
         return None
     if not is_attribution(text):
         return None
-    value = trailer_value(text)
-    hits = signals(value)
-    return (line.strip(), value, hits) if hits else None
+    hits = signals(text)
+    return (line.strip(), trailer_value(text), hits) if hits else None
 
 
 _PHRASE_RE = re.compile(
@@ -259,8 +300,8 @@ def range_revisions(repo, base, head, ref="", remote="origin", forced=False, def
         if default_branch and _branch_of(ref) == default_branch:
             raise RangeError(
                 "a FORCED push of the default branch %s replaced %s with %s, and no clone holds the old tip, so "
-                "what the push removed and what it brought cannot be told apart. Read as a new branch it would "
-                "be the branch's whole history, which this check never reads. Compare the old and the new tip "
+                "what the push removed and what it brought cannot be told apart. This check reads the whole "
+                "history of a default branch only on the push that creates it. Compare the old and the new tip "
                 "by hand, and re-run this job once the old tip is fetched or the push is reverted"
                 % (default_branch, base, head_full)
             ) from None
@@ -400,7 +441,7 @@ def run(argv=None):
             for line, _value, sig in hits:
                 out.append("    %s    [signal: %s]" % (_ascii(line.strip()), ",".join(sig)))
         out.append("FAIL -- %d of %d commit(s) in range carry an AI co-author trailer." % (len(findings), len(commits)))
-        out.append("  The trailer is banned on every surface by the decision of 2026-09-18. Reword each")
+        out.append("  This repository accepts no trailer that names an AI tool as an author. Reword each")
         out.append("  message above before the branch is merged. A commit already on a shared branch is")
         out.append("  history, and rewriting it is the repository owner's decision, not this check's.")
         print("\n".join(out))
