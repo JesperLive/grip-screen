@@ -6,7 +6,7 @@ PC that isn't the author's is often the most useful thing you can send.
 ## Reporting a bug
 
 Open an issue with the **Bug report** template. Paste the full output of `install.ps1` or of `verify_install.py`,
-and say which Windows version, Python version, WoW client and AI client you use. If an AI assistant hit an error
+and say which Windows version, Python version, game and AI client you use. If an AI assistant hit an error
 code such as `refused` or `aborted`, include the whole JSON it got back.
 
 ## Before you write code
@@ -51,7 +51,7 @@ carries your change, and you're credited either way.
    C:\gs-dev\venv-3.14\Scripts\python.exe verify_install.py C:\gs-dev\grip_screen_mcp.py
    ```
 
-4. Try the change for real from an AI client, with the program it acts on running (WoW for a WoW entry), and say
+4. Try the change for real from an AI client, with the program it acts on running (the game, for a game's entry), and say
    in the pull request what you tried.
 
 Keep to what the server already uses: the Python standard library and `mcp`. A new dependency needs an issue

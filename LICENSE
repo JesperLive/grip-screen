@@ -1,7 +1,7 @@
 grip-screen
 Copyright (c) 2026 Sataana (MrSataana / JesperLive)
 All Rights Reserved.
-Licence version 2.
+Licence version 3.
 
 By downloading, installing or using the Work you accept this licence. If you
 do not accept it, do not download, install or use the Work.
@@ -27,8 +27,9 @@ non-transferable, non-sublicensable and revocable permission to:
     c) run it, unmodified, as a Model Context Protocol server for an AI
        assistant that you use, and let that assistant call the tools it
        provides;
-    d) edit grip_screen_allowlist.json in your installed copy so that it
-       matches the World of Warcraft clients installed on that computer;
+    d) edit grip_screen_allowlist.json in your installed copy, so that it
+       matches the games and programs on that computer and the limits you
+       want;
     e) make the incidental copies that your operating system, Python and your
        AI client create in the course of (b) to (d), together with one backup
        copy; and
@@ -225,4 +226,4 @@ Sataana asserts the right to be identified as the author of the documentation
 and written text in the Work, under sections 77 and 78 of the Copyright,
 Designs and Patents Act 1988.
 
-Signed: Jesper Driessen (Sataana), 2026-12-05
+Signed: Jesper Driessen (Sataana), 2026-12-30

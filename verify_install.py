@@ -79,7 +79,8 @@ async def check(server_py: str) -> int:
     error = allow.get("error")
     print("allowlist: %s, read-only %s%s" % (allow.get("path"), allow.get("readonly"), (", error " + str(error)) if error else ""))
     for target in data.get("targets") or []:
-        print("client:    %-18s %s" % (target.get("id"), "running" if target.get("running") else "not running"))
+        found = "running" if target.get("running") else target.get("detail") or "not running"
+        print("game:      %-18s %s" % (target.get("id"), found))
     print("stop key:  %s, now %s" % (data.get("stop_key"), "ON (paused)" if data.get("stopped") else "off"))
     ok = not missing and allow.get("readonly") is True and not error
     print("RESULT:    %s" % ("OK" if ok else "NOT OK"))

@@ -16,5 +16,5 @@ labels: bug
 
 - Windows version:
 - Python version:
-- WoW client:
+- Game or program:
 - AI client and model:
