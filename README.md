@@ -74,7 +74,7 @@ On Linux or macOS the server still starts and lists its fourteen tools, which is
 | `screen_drag` | Drags with a mouse button. |
 | `screen_batch` | Runs up to 20 key, type, click, move, scroll, drag and wait steps in one call, with an optional picture at the end. |
 | `screen_clipboard` | Reads the clipboard's text, or replaces it. |
-| `screen_launch` | Starts a program or opens a document, a shortcut or a web address. The program runs with grip-screen's own rights. |
+| `screen_launch` | Starts a program or opens a document, a shortcut or a web address. Windows Explorer starts it, as if you had double-clicked it, so it keeps running when your AI client closes or updates. |
 
 A full picture comes back as a JPEG of at most 1568 pixels on its long edge.
 

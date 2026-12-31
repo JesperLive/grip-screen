@@ -13,12 +13,15 @@ hostile session. The design is hub/Projects/Hub/ScreenControl/spec.md, revision 
 its, and section 20 is broad mode.
 
 Created: 2026-12-05
-Updated: 2026-12-30 (spec revision 3.4: any game can be an allowlist entry, with chat keys of its own, black_frame
+Updated: 2026-12-30 (screen_launch asks the desktop's Explorer to start the program, so that it outlives this client,
+    and refuses a name that Windows cannot find, spec 20.16);
+    2026-12-30 (spec revision 3.4: any game can be an allowlist entry, with chat keys of its own, black_frame
     says why a full picture is black and lets a flat region through, and no_window and screen_status say which half
-    of an entry missed; screen_launch also judges the shortcut that Windows opens for a name without .lnk);
+    of an entry missed; screen_launch also judges the shortcut that Windows opens for a name without .lnk; runs on
+    mcp 1.x and on mcp 2.x);
     2026-12-29 (screen_click takes modifiers and the buttons x1 and x2, screen_scroll takes horizontal,
-    screen_launch reads a shortcut and judges the program it opens, and the pydantic warning on FastMCP's lifespan
-    field is filtered);
+    screen_launch reads a shortcut and judges the program it opens, and the pydantic warning on the lifespan
+    field of mcp 1.x is filtered);
     2026-12-24 (spec revision 3.3: rule 14 names target_elevated as final, beside protected_window and
     password_field);
     2026-12-24 (spec revision 3.2: screen_status reports integrity levels, input to a window whose program runs
@@ -65,16 +68,25 @@ if sys.platform == "win32":
 else:
     msvcrt: Any = None
 
-# Pydantic warns about the 'lifespan' field of mcp 1.x each time a FastMCP object is made. The filter names that one
-# message, so any other warning still prints. grip_hub_mcp.py holds the same filter. mcp 2.x would end the need for it.
+# Pydantic warns about the 'lifespan' field of mcp 1.x each time a server object is made. The filter names that one
+# message, so any other warning still prints. grip_hub_mcp.py holds the same filter. Only mcp 1.x needs it.
 warnings.filterwarnings("ignore", message=r".*Field 'lifespan' has an incomplete definition.*")
 
-# Part A. The FastMCP import guard. It prints to STDERR: stdout is the MCP channel (spec 11 A).
+# Part A. The MCPServer import guard. It prints to STDERR: stdout is the MCP channel (spec 11 A). Both major versions of
+# mcp are served: 2.0.0 moved the class to mcp.server.mcpserver and named it MCPServer, and 1.x has it as FastMCP. The
+# constructor arguments below keep the names of 1.x (isError, mimeType), which both versions take.
 try:
-    from mcp.server.fastmcp import FastMCP
     from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
+
+    try:
+        from mcp.server.mcpserver import MCPServer  # pyright: ignore[reportMissingImports]
+    except ModuleNotFoundError:
+        from mcp.server.fastmcp import FastMCP as MCPServer
 except ImportError:
-    print("ERROR: mcp library not installed. grip-screen needs mcp<2 (FastMCP).", file=sys.stderr)
+    print(
+        "ERROR: the mcp library is missing or does not fit. grip-screen needs mcp 1.28 or newer, below 3.",
+        file=sys.stderr,
+    )
     raise SystemExit(1) from None
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -138,11 +150,15 @@ ALLOWLIST_MAX_TARGETS = 32  # 5.3 and 20.14 (a)
 LOG_TAIL_BYTES = 64 * 1024  # 7: the tail read's first size; it grows until it holds whole lines (20.5)
 APP_ACTIVATE_JOIN_S = 2.0  # 10.4
 UIA_JOIN_S = 2.0  # 20.5 (b): the password-field query
-LAUNCH_JOIN_S = 10.0  # 20.6: ShellExecuteW
+LAUNCH_JOIN_S = 10.0  # 20.6: the call that starts a program
 WINDOWS_MAX = 200  # 20.6: rows screen_windows returns
 CLIPBOARD_MAX = 100_000  # 20.6: characters read or written
 CLIPBOARD_TRIES = 10  # 20.6: tries at a clipboard another program holds open, CLIPBOARD_GAP_S apart
 CLIPBOARD_GAP_S = 0.020
+LAUNCH_WARNING = (  # 20.16
+    "the desktop's Explorer did not answer, so the program stands in this client's own group of processes: closing or"
+    " updating the client can end it"
+)
 LAUNCH_ARGS_MAX = 8000  # 20.6: characters of the quoted parameters
 ZERO_HASH = "0" * 64
 
@@ -181,6 +197,10 @@ SPI_GETFOREGROUNDLOCKTIMEOUT = 0x2000
 DWMWA_CLOAKED = 14
 MONITOR_DEFAULTTONEAREST = 2
 SW_SHOWNORMAL = 1
+CLSID_SHELL_WINDOWS = "{9BA05972-F6A8-11CF-A442-00A0C90A8F39}"  # 20.16: Explorer's list of its windows
+SWC_DESKTOP = 8
+SWFO_NEEDDISPATCH = 1
+APP_PATHS = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\"
 SHOW_COMMANDS = {"minimize": 6, "maximize": 3, "restore": SW_RESTORE}
 SWP_BASE = 0x0004 | 0x0010 | 0x4000  # SWP_NOZORDER, SWP_NOACTIVATE, SWP_ASYNCWINDOWPOS
 SWP_NOSIZE = 0x0001
@@ -672,7 +692,9 @@ TOOL_TEXT = {
     "screen_launch": (
         "Start a program or open a document: file is a full path, a bare program name such as notepad.exe, or an http"
         " or https address; args is a list of strings, each passed as one argument and never read by a shell;"
-        " directory is the working directory. The program inherits this server's rights. Refusals: busy, stopped,"
+        " directory is the working directory, by default the folder of a full path. The desktop's Explorer starts the"
+        " program with its own rights, so it runs on its own and outlives this client, unless the result has a warning."
+        " Refusals: busy, stopped,"
         " rate_limited, allowlist_missing, allowlist_invalid, allowlist_not_readonly, not_permitted, launch_invalid,"
         " protected_window, request_id_invalid, duplicate_request, desktop_locked, modifier_held, button_held,"
         " user_active, log_unavailable, internal_error. A shortcut (.lnk) needs its full path and is judged by the"
@@ -1003,6 +1025,13 @@ def shortcut_names(file, directory, folders):
     if _FULL_PATH_RE.match(name):
         return [name]
     return [ntpath.join(folder, name) for folder in (directory, *folders) if folder]
+
+
+def launch_paths(names, directory, folders):
+    """20.16: where a name to start can stand: itself for a full path, and for a bare name directory and folders."""
+    if _FULL_PATH_RE.match(names[0]):
+        return names
+    return [ntpath.join(folder, name) for folder in (directory, *folders) if folder for name in names]
 
 
 def validate_window_action(action, xy, wh, desktop):
@@ -2496,14 +2525,57 @@ class RealWin32:
         """Where Windows looks for a bare name: the current folder and the PATH."""
         return [os.getcwd(), *os.environ.get("PATH", "").split(os.pathsep)]
 
+    def launch_endings(self):
+        """The endings Windows tries on a name without one."""
+        return [e for e in os.environ.get("PATHEXT", "").split(os.pathsep) if e]
+
+    def has_app_path(self, name):
+        """Whether App Paths of the current user or the machine names a program for name."""
+        import winreg
+
+        for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            with contextlib.suppress(OSError), winreg.OpenKey(root, APP_PATHS + name) as key:
+                if winreg.QueryValueEx(key, "")[0]:  # QueryValue fails on a REG_EXPAND_SZ, which PowerShell.exe has
+                    return True
+        return False
+
     def shell_execute(self, file, params, directory):
-        """20.6: ShellExecuteW's result, over 32 when it started, or None when no answer came in LAUNCH_JOIN_S. file
-        and params stay two arguments: no shell string is ever built."""
+        """20.16: (method, code), or None when no answer came in LAUNCH_JOIN_S. code is ShellExecuteW's result, over 32
+        when it started, and None from Explorer, which answers nothing. file and params stay two arguments: no shell
+        string is ever built.
+
+        Explorer is asked first. This server is a child of the Claude app, an MSIX package whose processes share one job
+        object. What ShellExecuteW starts from here joins that job, with everything it starts in turn, and gets the
+        package's private copy of AppData. On 2026-12-30 the app updated itself and Windows closed the whole job:
+        Battle.net, started here, and the game started from it, which had saved nothing. What Explorer starts is
+        Explorer's child, in a job of its own. Only the search for the desktop may fall back to ShellExecuteW: once
+        Explorer has been asked, a second start could open the program twice."""
+        if not directory and _FULL_PATH_RE.match(file):
+            directory = ntpath.dirname(file)  # as a double click does
 
         def work(f):
-            return _h(f["ShellExecuteW"](None, None, file, params, directory, SW_SHOWNORMAL))
+            explorer = self._explorer()
+            if explorer is None:
+                return "ShellExecuteW", _h(f["ShellExecuteW"](None, None, file, params, directory, SW_SHOWNORMAL))
+            explorer.ShellExecute(file, params or "", directory or "", "", SW_SHOWNORMAL)
+            return "Explorer", None
 
         return self._on_thread(COINIT_APARTMENTTHREADED_NO_DDE, LAUNCH_JOIN_S, work)
+
+    @staticmethod
+    def _explorer():
+        """The Shell object inside the desktop's Explorer, or None when no desktop answers."""
+        import pythoncom
+        import win32com.client
+
+        hwnd = win32com.client.VARIANT(pythoncom.VT_BYREF | pythoncom.VT_I4, 0)
+        nowhere = win32com.client.VARIANT(pythoncom.VT_EMPTY, None)
+        try:
+            windows = win32com.client.Dispatch(CLSID_SHELL_WINDOWS)
+            desktop = windows.FindWindowSW(0, nowhere, SWC_DESKTOP, hwnd, SWFO_NEEDDISPATCH)
+            return desktop.Document.Application
+        except (pythoncom.com_error, AttributeError):  # AttributeError: the answer was None
+            return None
 
 
 def _bitmapinfo(w, h):
@@ -4552,18 +4624,33 @@ class ScreenServer:
                 return fault
         return None
 
+    def _launch_found(self, file, directory):
+        """20.16: whether Windows can find file. Explorer shows an error window of its own for a name it cannot find,
+        and tells the caller nothing, so such a name must not reach it."""
+        if _SCHEME_RE.match(file):
+            return True
+        names = [file.rstrip(" .") + ending for ending in ("", ".exe", ".lnk", *self.win.launch_endings())]
+        if any(self.win.file_exists(path) for path in launch_paths(names, directory, self.win.launch_folders())):
+            return True
+        return not _FULL_PATH_RE.match(file) and any(self.win.has_app_path(name) for name in names)
+
     def _run_launch(self, file, params, directory, act):
+        if not self._launch_found(file, directory):
+            raise _Abort("launch_failed", "Windows finds no such file or program (ShellExecuteW's code 2)")
         act.effects.append("changed")
-        code = self.win.shell_execute(file, params, directory)
-        if code is None:
+        answer = self.win.shell_execute(file, params, directory)
+        if answer is None:
             raise _Abort("launch_unconfirmed", "no answer in %d s; it may still start" % LAUNCH_JOIN_S)
-        if code <= 32:
+        method, code = answer
+        if code is not None and code <= 32:
             raise _Abort("launch_failed", "ShellExecuteW returned %d" % code)
-        act.result.update(started=True, method="ShellExecuteW")
+        act.result.update(started=True, method=method)
+        if method == "ShellExecuteW":
+            act.result["warning"] = LAUNCH_WARNING
 
 
 # ----------------------------------------------------------------------------------------------------------------
-# Part G. The FastMCP app.
+# Part G. The MCPServer app.
 # ----------------------------------------------------------------------------------------------------------------
 
 
@@ -4626,9 +4713,9 @@ def busy_result():
 
 
 def build_app(server):
-    """11 G: a FastMCP named grip-screen with the tools as async closures. One in-flight flag and one worker
+    """11 G: an MCPServer named grip-screen with the tools as async closures. One in-flight flag and one worker
     thread per app: a call while another is in flight is refused busy at once (G0); status waits for the worker."""
-    app = FastMCP("grip-screen", instructions="\n".join(RULES))
+    app = MCPServer("grip-screen", instructions="\n".join(RULES))
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="grip-screen")
     flight = {"busy": False}
 
